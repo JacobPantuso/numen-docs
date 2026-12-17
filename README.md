@@ -64,7 +64,7 @@ These documents describe how Numen works: where its data comes from, how it comm
 | [Routing and Charging Stops](docs/routing.md) | Route selection, traffic, charger discovery and charge planning |
 | [Energy Model](docs/energy-model.md) | Arrival SOC estimation and per-vehicle calibration |
 | [Trips and Charge History](docs/trips-and-charging.md) | On-device trip and charge recording, route learning and destination prediction |
-| [Apple Platforms](docs/apple-platforms.md) | Widgets, Live Activities, Apple Watch, Shortcuts, the share extension and walk-away locking |
+| [Apple Platforms](docs/apple-platforms.md) | Widgets, Live Activities, Apple Watch, Shortcuts, the share extension, walk-away locking and Approach Unlock |
 | [Wake-Up Service](docs/wake-up-service.md) | The background push service that keeps charging Live Activities current |
 | [Bug Reports](docs/bug-reports.md) | In-app bug reporting and diagnostic redaction |
 | [iCloud Backup](docs/icloud-backup.md) | Backup and restore of settings, history and credentials |

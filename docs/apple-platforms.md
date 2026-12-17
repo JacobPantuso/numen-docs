@@ -1,6 +1,6 @@
 # Apple Platforms
 
-This document covers Numen's integrations outside the main app: widgets, Live Activities, Apple Watch, Shortcuts, the share extension and walk-away locking.
+This document covers Numen's integrations outside the main app: widgets, Live Activities, Apple Watch, Shortcuts, the share extension, walk-away locking and Approach Unlock.
 
 None of these components contact Bluelink directly. They read the status snapshot written to the shared App Group after each refresh, and send commands through the app. See [Architecture](architecture.md#shared-storage).
 
@@ -36,10 +36,14 @@ The iPhone sends status with `updateApplicationContext` after each refresh, so t
 
 ## Shortcuts
 
+Every command is an App Intent, so it runs from the Shortcuts app, Siri, the Action button or an automation. Siri knows these phrases without any setup:
+
+> “Lock my car with Numen” · “Unlock my car with Numen” · “How much range do I have with Numen” · “Is my car charging with Numen” · “Where did I park with Numen” · “Is climate on with Numen” · “Take me somewhere with Numen” · “Set seat climate in Numen”
+
 | Shortcut | Function |
 |---|---|
 | Lock Vehicle | Locks after the walk-away checks below. **Force Lock** bypasses them. |
-| Unlock Vehicle | Unlocks the vehicle |
+| Unlock Vehicle | Unlocks the vehicle after Face ID or the passcode |
 | Check Battery Level | SOC and range from the last status |
 | Check Charging Status | Whether the vehicle is charging or plugged in |
 | Check Lock Status | Locked or unlocked |
@@ -49,19 +53,35 @@ The iPhone sends status with `updateApplicationContext` after each refresh, so t
 | Fetch Vehicle Status | Wakes the vehicle and asks Bluelink for a fresh status |
 | Start Climate | Starts climate with the last settings or a preset |
 | Set Seat Climate | Turns seat heating or ventilation on or off, in the car, through the harness WiCAN |
+| Battery Preconditioning | Starts or stops battery warming through the harness WiCAN |
 | Find My Car | The vehicle's last known address |
+| Navigate | Starts directions to a place, in CarPlay when it is connected |
+| Search Nearby | Finds places nearby and starts directions to the one picked |
 | Plan EV Trip | Opens the Trip Planner and checks whether the destination is within range |
 
 ## Walk-Away Locking
 
-With the harness WiCAN paired, **Walk-Away Lock** runs in the app with no Shortcut. When a drive ends (CarPlay disconnects or the OBD-II adapter sees the ignition go off), Numen reads the WiCAN's signal strength twice a second and locks through the harness once the phone is clearly away, or once the link has been down for 3 seconds. The OBD-II adapter's occupancy check holds the lock while a door is open or the ignition is on.
+With the harness WiCAN paired, **Walk-Away Lock** needs no Shortcut. When a drive ends (CarPlay disconnects or the OBD-II adapter sees the ignition go off), the WiCAN itself watches the phone's Bluetooth signal and locks the car once the phone is clearly away. The app sets the line and forwards the OBD-II adapter's door and seat readings, so the lock holds while a door is open or someone is still seated.
+
+Readings are smoothed with a median of the last five, then an exponential average. The lock waits for the smoothed signal to stay past the line for 3 seconds, or 1 second when it is 10 dB or more past it, so a brief dip as you walk around the front of the car doesn't lock it.
 
 | Lock Distance | Away threshold (smoothed RSSI) |
 |---|---|
 | Short | −72 dBm |
 | Medium (default) | −80 dBm |
 | Long | −88 dBm |
-| Set From Where You're Standing | The average of six live readings |
+| Learn Vehicle Boundaries | 4 dB below the weakest reading from a lap around the car |
+
+Ten minutes after a walk-away lock, Numen checks the car again and sends one Bluelink lock only if it is still unlocked.
+
+## Approach Unlock
+
+**Approach Unlock** (alpha, off by default) unlocks the car as you walk back to it, for up to 48 hours after a walk-away lock. It lives in **Settings › Automation**.
+
+- **Detection runs on the WiCAN.** It unlocks when the phone's signal climbs back past the line. A geofence around the parked car tells the WiCAN when you have really been away, so a clear walk back qualifies sooner: about −78 dBm after a 10 dB climb, instead of waiting for −65 dBm at the door.
+- **Every unlock is signed.** The WiCAN sends a fresh challenge, and the phone answers it with a key shared between the WiCAN and your iCloud Keychain. A phone without the key can't unlock the car.
+- **Excluded Places** stop it unlocking where the car is parked, such as Home or a garage at work. The check uses the car's parked location, not the phone's, and the location's uncertainty must sit entirely outside every excluded place. If it can't tell, it doesn't unlock.
+- **Detect Only** logs when it would have unlocked without unlocking, for trying it out.
 
 ### Shortcut Fallback
 
